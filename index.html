@@ -1,21 +1,339 @@
-<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BTC Akkumulering | Binance</title><style>
-:root{color-scheme:dark;--bg:#0d1421;--card:#182334;--line:#334156;--txt:#edf3fa;--muted:#a6b5c8;--green:#34d399;--red:#fb7185;--yellow:#fbbf24}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial}main{max-width:1200px;margin:auto;padding:22px}h1{margin:0 0 6px;font-size:26px}h2{font-size:17px;margin:0 0 14px}.muted,small{color:var(--muted)}header{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:22px}.pill{border:1px solid var(--line);border-radius:22px;padding:8px 12px;color:var(--yellow)}.ok{color:var(--green)}.bad{color:var(--red)}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:14px}.stat{font-size:23px;font-weight:700;margin:6px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,input{background:#101b2b;border:1px solid #4b5c72;border-radius:7px;color:var(--txt);padding:9px;font:inherit}button{cursor:pointer}button.selected{background:#2563eb;border-color:#60a5fa}label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px;flex:1;min-width:140px}input{width:100%}canvas{display:block;width:100%;height:330px}table{border-collapse:collapse;width:100%}td,th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}.two{display:grid;grid-template-columns:2fr 1fr;gap:14px}#log{white-space:pre-wrap;line-height:1.6}footer{margin-top:14px;color:var(--muted);font-size:13px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}canvas{height:270px}}@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.stat{font-size:19px}main{padding:10px}}
-</style></head><body><main><header><div><h1>BTC Akkumulering</h1><div class="muted">Binance Spot BTC/USDC · sanntidsoversikt · kun analyse</div></div><div id="status" class="pill">Kobler til …</div></header>
-<div class="grid"><div class="card"><small>BTC/USDC</small><div class="stat" id="price">–</div><small id="updated">Ingen data ennå</small></div><div class="card"><small>5m RSI(14)</small><div class="stat" id="rsi">–</div><small>Momentum, ikke handelssignal</small></div><div class="card"><small>5m trend</small><div class="stat" id="trend">–</div><small>MA7 / MA25 / MA99</small></div><div class="card"><small>Avstand til din salgskurs</small><div class="stat" id="distance">–</div><small>Prisforskjell i USDC</small></div></div>
-<div class="two"><section class="card"><div class="row" style="justify-content:space-between"><h2>Kurs og glidende gjennomsnitt</h2><div class="row" id="timeframes"><button data-tf="1m">1m</button><button data-tf="5m" class="selected">5m</button><button data-tf="15m">15m</button><button data-tf="1h">1h</button><button data-tf="4h">4h</button></div></div><canvas id="chart" aria-label="Kursgraf med glidende gjennomsnitt"></canvas><div class="muted">Blå: kurs · Gul: MA7 · Rosa: MA25 · Lilla: MA99. Siste lys er uferdig.</div></section><section class="card"><h2>Din tradingposisjon</h2><div class="row"><label>USDC tilgjengelig<input id="capital" type="number" min="0" step="any" value="6500"></label><label>Siste salgskurs<input id="sale" type="number" min="0" step="any" value="50200"></label><label>Gebyr per handel (%)<input id="fee" type="number" min="0" max="10" step="0.01" value="0.1"></label><label>Planlagt kjøpskurs<input id="buy" type="number" min="0" step="any" value="52000"></label><label>Andel til kjøp (%)<input id="portion" type="number" min="0" max="100" step="1" value="50"></label></div><div id="calc" style="margin-top:14px;line-height:1.8"></div><p class="muted">Beregningen forutsetter at USDC-beløpet er netto etter salgsgebyret, og at kjøpsgebyret trekkes i BTC. Slippage er ikke inkludert.</p></section></div>
-<section class="card"><h2>Indikatorer etter tidsramme</h2><div style="overflow-x:auto"><table><thead><tr><th>Periode</th><th>MA7</th><th>MA25</th><th>MA99</th><th>RSI14</th><th>Trendstruktur</th></tr></thead><tbody id="indicators"></tbody></table></div></section>
-<section class="card"><h2>Markedsobservasjoner</h2><div id="log">Venter på data …</div></section>
-<footer>Datakilde: Binance offentlig Spot REST og WebSocket. Ingen API-nøkkel, innlogging eller ordrelegging. Markedsdata kan stoppe ved nettverksfeil. Dette er ikke en automatisk handelsanbefaling.</footer></main>
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071019">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BTC Trading">
+  <title>BTC/USDC Tradingdashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#071019; --panel:#0d1924; --panel2:#101f2d; --line:#203344;
+      --text:#f4f7fb; --muted:#92a5b5; --green:#27d89b; --red:#ff5c72;
+      --yellow:#f5c451; --blue:#59a9ff; --purple:#b693ff; --shadow:0 14px 38px rgba(0,0,0,.22);
+    }
+    *{box-sizing:border-box}
+    html{background:var(--bg);-webkit-text-size-adjust:100%}
+    body{margin:0;min-height:100vh;background:
+      radial-gradient(circle at 85% -15%,rgba(39,216,155,.12),transparent 34rem),
+      radial-gradient(circle at -10% 28%,rgba(89,169,255,.09),transparent 30rem),var(--bg);
+      color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;
+      padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    button,input,select{font:inherit} button{touch-action:manipulation}
+    .shell{width:min(1180px,100%);margin:0 auto;padding:14px}
+    .topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:8px 2px 18px}
+    .eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+    h1{font-size:clamp(1.45rem,5vw,2.15rem);line-height:1.05;margin:5px 0 6px;letter-spacing:-.035em}
+    .subtitle{color:var(--muted);font-size:.88rem}
+    .livebox{text-align:right;min-width:128px}
+    .price{font-size:clamp(1.25rem,5vw,1.85rem);font-weight:850;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+    .change{font-size:.82rem;font-weight:750;margin-top:3px}
+    .positive{color:var(--green)} .negative{color:var(--red)} .neutral{color:var(--muted)}
+    .status{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.72rem;margin-top:8px}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 4px rgba(245,196,81,.10)}
+    .status.online .dot{background:var(--green);box-shadow:0 0 0 4px rgba(39,216,155,.12)}
+    .status.error .dot{background:var(--red);box-shadow:0 0 0 4px rgba(255,92,114,.12)}
+    .grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:14px;align-items:start}
+    .stack{display:grid;gap:14px}.card{background:linear-gradient(150deg,rgba(16,31,45,.97),rgba(10,23,34,.97));border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+    .cardpad{padding:16px}.cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+    .cardtitle{font-size:.98rem;font-weight:800;letter-spacing:-.01em}.small{font-size:.75rem;color:var(--muted)}
+    .signal-card{grid-column:1/-1;position:relative}.signal-card:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--yellow)}
+    .signal-card.buy:before{background:var(--green)}.signal-card.sell:before{background:var(--red)}
+    .signal-layout{display:grid;grid-template-columns:minmax(210px,.72fr) minmax(0,1.28fr);gap:18px}
+    .signal-primary{display:flex;flex-direction:column;justify-content:center;min-height:185px;padding:2px 4px}
+    .badge{display:inline-flex;align-self:flex-start;align-items:center;justify-content:center;min-width:126px;min-height:46px;padding:9px 20px;border-radius:999px;background:rgba(245,196,81,.12);border:1px solid rgba(245,196,81,.38);color:var(--yellow);font-size:1.25rem;font-weight:900;letter-spacing:.06em}
+    .buy .badge{background:rgba(39,216,155,.12);border-color:rgba(39,216,155,.4);color:var(--green)}
+    .sell .badge{background:rgba(255,92,114,.12);border-color:rgba(255,92,114,.4);color:var(--red)}
+    .signal-title{font-size:clamp(1.25rem,4vw,1.7rem);font-weight:850;line-height:1.12;margin:14px 0 7px;letter-spacing:-.025em}
+    .signal-copy{font-size:.88rem;line-height:1.45;color:var(--muted);margin:0}
+    .scoreline{display:flex;justify-content:space-between;font-size:.73rem;color:var(--muted);margin:16px 0 7px}.meter{height:9px;background:#08131d;border:1px solid var(--line);border-radius:999px;position:relative;overflow:hidden}
+    .meter:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3a4d5e}.meterfill{height:100%;width:50%;background:var(--yellow);transition:width .3s ease,background .3s ease}
+    .metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{padding:10px;border-radius:12px;background:rgba(5,14,22,.52);border:1px solid rgba(54,78,98,.5)}
+    .metric-label{font-size:.68rem;color:var(--muted);margin-bottom:5px}.metric-value{font-size:.92rem;font-weight:800;font-variant-numeric:tabular-nums}
+    .reasons{margin:11px 0 0;padding:0;list-style:none;display:grid;gap:7px}.reasons li{display:flex;gap:8px;font-size:.8rem;line-height:1.35;color:#c9d4de}.reason-icon{flex:0 0 18px;text-align:center;font-weight:900}.reason-icon.up{color:var(--green)}.reason-icon.down{color:var(--red)}.reason-icon.flat{color:var(--yellow)}
+    .guard{margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(89,169,255,.07);border:1px solid rgba(89,169,255,.18);font-size:.72rem;line-height:1.4;color:#adc9e5}
+    .intervals{display:flex;gap:5px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none}.intervals::-webkit-scrollbar{display:none}
+    .interval-btn,.ghost,.seg button{border:1px solid var(--line);background:#0a1621;color:var(--muted);border-radius:10px;min-height:40px;padding:8px 12px;font-weight:750;font-size:.78rem;cursor:pointer}
+    .interval-btn.active{background:rgba(39,216,155,.13);border-color:rgba(39,216,155,.4);color:var(--green)}
+    .ghost{min-height:36px;padding:7px 10px}.ghost:active,.interval-btn:active,.seg button:active{transform:translateY(1px)}
+    .chart-wrap{position:relative;width:100%;height:390px;background:#08131d;border-top:1px solid rgba(32,51,68,.55);border-bottom:1px solid rgba(32,51,68,.55)}
+    canvas{display:block;width:100%;height:100%}.chart-message{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);font-size:.85rem;pointer-events:none}.chart-message.hidden{display:none}
+    .legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 16px 15px;font-size:.73rem;color:var(--muted)}.legend span{font-variant-numeric:tabular-nums}.ma7{color:var(--yellow)!important}.ma25{color:#ff68c8!important}.ma99{color:var(--purple)!important}
+    .table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:10px 5px;border-bottom:1px solid rgba(32,51,68,.65);font-size:.78rem;font-variant-numeric:tabular-nums}.table th{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.table tr:last-child td{border-bottom:0}.trend-pill{display:inline-flex;padding:4px 7px;border-radius:999px;background:#122534;font-size:.68rem;font-weight:800}
+    .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field label{display:block;font-size:.7rem;color:var(--muted);margin:0 0 5px}.field input,.field select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#07131d;color:var(--text);padding:10px 11px;font-size:16px;outline:none}.field input:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(89,169,255,.10)}
+    .full{grid-column:1/-1}.calc-results{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.result{background:#07131d;border:1px solid var(--line);border-radius:12px;padding:10px}.result strong{display:block;font-size:1rem;margin-top:4px;font-variant-numeric:tabular-nums}.result-label{font-size:.68rem;color:var(--muted)}
+    .calc-summary{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(245,196,81,.07);border:1px solid rgba(245,196,81,.2);font-size:.76rem;line-height:1.4;color:#d9c997}
+    .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg button.active{background:rgba(89,169,255,.13);border-color:rgba(89,169,255,.42);color:#b8d8ff}
+    details{border-top:1px solid var(--line);padding:0 16px}summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-size:.78rem;font-weight:750;color:#c9d5df}.method{padding:0 0 15px;color:var(--muted);font-size:.75rem;line-height:1.55}.method ul{padding-left:18px}
+    .footer{padding:18px 4px 8px;color:var(--muted);font-size:.69rem;line-height:1.5;text-align:center}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:820px){.grid{grid-template-columns:1fr}.signal-layout{grid-template-columns:1fr}.signal-primary{min-height:auto}.chart-wrap{height:350px}.signal-card{grid-column:auto}}
+    @media(max-width:520px){.shell{padding:10px}.topbar{padding-top:6px}.subtitle{max-width:190px}.livebox{min-width:112px}.card{border-radius:15px}.cardpad{padding:14px}.signal-layout{gap:14px}.metric-grid{grid-template-columns:repeat(2,1fr)}.metric-grid .metric:last-child{grid-column:1/-1}.chart-wrap{height:315px}.fields{grid-template-columns:1fr 1fr}.calc-results{grid-template-columns:1fr 1fr}.table th:nth-child(5),.table td:nth-child(5){display:none}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">Tradingandel · teknisk beslutningsstøtte</div>
+        <h1>BTC/USDC</h1>
+        <div class="subtitle">Binance markedsdata · ingen innlogging · ingen ordretilgang</div>
+      </div>
+      <div class="livebox" aria-live="polite">
+        <div id="livePrice" class="price">—</div>
+        <div id="dayChange" class="change neutral">24t —</div>
+        <div id="connection" class="status"><span class="dot"></span><span id="connectionText">Kobler til…</span></div>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article id="signalCard" class="card signal-card wait">
+        <div class="cardpad">
+          <div class="cardhead"><div><div class="cardtitle">Anbefaling nå</div><div class="small">Oppdateres fra lukkede lys · sist <span id="signalTime">—</span></div></div><button id="refreshBtn" class="ghost" type="button">Oppdater</button></div>
+          <div class="signal-layout">
+            <div class="signal-primary">
+              <div id="signalBadge" class="badge">AVVENT</div>
+              <div id="signalTitle" class="signal-title">Venter på nok markedsdata</div>
+              <p id="signalCopy" class="signal-copy">Dashboardet henter 5m-, 15m- og 1t-data før det vurderer trend og indikatorer.</p>
+              <div class="scoreline"><span>Negativt</span><span id="scoreText">Score 0</span><span>Positivt</span></div>
+              <div class="meter" aria-label="Signalscore fra negativ til positiv"><div id="meterFill" class="meterfill"></div></div>
+            </div>
+            <div>
+              <div class="metric-grid">
+                <div class="metric"><div class="metric-label">5 minutter</div><div id="trend5m" class="metric-value neutral">—</div></div>
+                <div class="metric"><div class="metric-label">15 minutter</div><div id="trend15m" class="metric-value neutral">—</div></div>
+                <div class="metric"><div class="metric-label">1 time</div><div id="trend1h" class="metric-value neutral">—</div></div>
+                <div class="metric"><div class="metric-label">RSI14 · 5m</div><div id="rsiMetric" class="metric-value neutral">—</div></div>
+                <div class="metric"><div class="metric-label">MACD · 5m</div><div id="macdMetric" class="metric-value neutral">—</div></div>
+                <div class="metric"><div class="metric-label">Sikkerhet</div><div id="confidenceMetric" class="metric-value neutral">—</div></div>
+              </div>
+              <ul id="reasonList" class="reasons"><li><span class="reason-icon flat">•</span><span>Henter historikk fra Binance…</span></li></ul>
+              <div id="positionAdvice" class="guard">Velg om tradingandelen står i BTC eller USDC for et mer relevant neste steg.</div>
+            </div>
+          </div>
+        </div>
+        <details><summary>Slik beregnes anbefalingen</summary><div class="method">Signalet kombinerer MA7/25/99, helningen på MA25, RSI14, MACD, momentum og volum på 5 minutter med trendbekreftelse fra 15 minutter og 1 time. KJØP eller SELG krever et tydelig scoreutslag og støtte fra minst to tidsrammer. Et nytt eller motstridende signal blir AVVENT. Bare lukkede lys brukes i beslutningen; live-lyset vises i grafen, men får ikke utløse handling alene.<ul><li>KJØP blokkeres ved klart overkjøpt RSI.</li><li>SELG blokkeres ved klart oversolgt RSI for å redusere risikoen for salg nær lokal bunn.</li><li>Signalet gjelder bare tradingandelen, ikke den langsiktige BTC-beholdningen.</li></ul></div></details>
+      </article>
+
+      <div class="stack">
+        <article class="card">
+          <div class="cardpad">
+            <div class="cardhead"><div><div class="cardtitle">Kurs og glidende gjennomsnitt</div><div id="chartSub" class="small">5m · siste 120 lys</div></div><div id="rangeText" class="small">—</div></div>
+            <nav id="intervals" class="intervals" aria-label="Velg tidsintervall">
+              <button class="interval-btn" data-interval="1m" type="button">1m</button><button class="interval-btn active" data-interval="5m" type="button">5m</button><button class="interval-btn" data-interval="15m" type="button">15m</button><button class="interval-btn" data-interval="1h" type="button">1t</button><button class="interval-btn" data-interval="4h" type="button">4t</button>
+            </nav>
+          </div>
+          <div id="chartWrap" class="chart-wrap"><canvas id="chart" aria-label="BTC kursgraf"></canvas><div id="chartMessage" class="chart-message">Henter kursdata…</div></div>
+          <div class="legend"><span id="legendPrice">Pris —</span><span id="legendMa7" class="ma7">MA7 —</span><span id="legendMa25" class="ma25">MA25 —</span><span id="legendMa99" class="ma99">MA99 —</span></div>
+        </article>
+
+        <article class="card">
+          <div class="cardpad">
+            <div class="cardhead"><div><div class="cardtitle">Flere tidsrammer</div><div class="small">Samme regler på alle intervaller</div></div></div>
+            <div style="overflow-x:auto"><table class="table"><thead><tr><th>Tid</th><th>Trend</th><th>RSI</th><th>MACD</th><th>Endring</th></tr></thead><tbody id="analysisRows"><tr><td colspan="5" class="small">Henter data…</td></tr></tbody></table></div>
+          </div>
+        </article>
+      </div>
+
+      <aside class="stack">
+        <article class="card">
+          <div class="cardpad">
+            <div class="cardhead"><div><div class="cardtitle">Din tradingposisjon</div><div class="small">Lagres bare på denne enheten</div></div></div>
+            <div class="field full"><label>Hvor står tradingandelen nå?</label><div class="seg"><button id="posUSDC" class="active" data-position="USDC" type="button">USDC</button><button id="posBTC" data-position="BTC" type="button">BTC</button></div></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="cardpad">
+            <div class="cardhead"><div><div class="cardtitle">BTC-regnskap etter gebyrer</div><div class="small">Målet er flere BTC, ikke flere dollar</div></div><button id="useLiveBtn" class="ghost" type="button">Bruk livekurs</button></div>
+            <div class="fields">
+              <div class="field"><label for="capital">Tradingbeløp (USDC)</label><input id="capital" inputmode="decimal" value="6500"></div>
+              <div class="field"><label for="fee">Gebyr per handel (%)</label><input id="fee" inputmode="decimal" value="0,1"></div>
+              <div class="field"><label for="sellPrice">Salgskurs</label><input id="sellPrice" inputmode="decimal" value="50200"></div>
+              <div class="field"><label for="buyPrice">Kjøpskurs</label><input id="buyPrice" inputmode="decimal" value="52000"></div>
+              <div class="field full"><label for="fraction">Andel av tradingbeløpet (%)</label><input id="fraction" inputmode="decimal" value="50"></div>
+            </div>
+            <div class="calc-results">
+              <div class="result"><span class="result-label">Nullpunkt tilbakekjøp</span><strong id="breakEven">—</strong></div>
+              <div class="result"><span class="result-label">Netto BTC-endring</span><strong id="btcChange">—</strong></div>
+              <div class="result"><span class="result-label">Endring i satoshier</span><strong id="satsChange">—</strong></div>
+              <div class="result"><span class="result-label">Avkastning målt i BTC</span><strong id="btcPct">—</strong></div>
+            </div>
+            <div id="calcSummary" class="calc-summary">Fyll inn gyldige kurser for å beregne resultatet.</div>
+          </div>
+          <details><summary>Forutsetning i gebyrberegningen</summary><div class="method">Kalkulatoren antar at 0,1 % trekkes både ved salg og kjøp. Nullpunktet blir salgskurs × (1 − gebyr)². Dersom du betaler gebyr i BNB eller på en annen måte, kan det faktiske resultatet avvike.</div></details>
+        </article>
+
+        <article class="card">
+          <div class="cardpad">
+            <div class="cardhead"><div><div class="cardtitle">Marked nå</div><div class="small">Binance BTC/USDC · siste 24 timer</div></div></div>
+            <div class="calc-results">
+              <div class="result"><span class="result-label">24t høy</span><strong id="dayHigh">—</strong></div>
+              <div class="result"><span class="result-label">24t lav</span><strong id="dayLow">—</strong></div>
+              <div class="result"><span class="result-label">24t volum BTC</span><strong id="dayVolume">—</strong></div>
+              <div class="result"><span class="result-label">Datakilde</span><strong style="font-size:.82rem">Binance public API</strong></div>
+            </div>
+          </div>
+        </article>
+      </aside>
+    </section>
+
+    <footer class="footer">Teknisk beslutningsstøtte – ikke en garanti eller personlig investeringsrådgivning. Dashboardet kan ikke handle, lese saldo eller bruke API-nøkler. Kontroller alltid ordre og pris direkte i Binance.</footer>
+  </main>
+
 <script>
-'use strict';
-const symbol='BTCUSDC',tfs=['1m','5m','15m','1h','4h'];let data={},active='5m',ws=null,lastEvent=0,retry=0;const $=id=>document.getElementById(id),fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
-function ma(a,n,i){if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j].c;return s/n}
-function rsi(a,n=14){if(a.length<=n)return null;let gain=0,loss=0;for(let i=1;i<=n;i++){let x=a[i].c-a[i-1].c;gain+=Math.max(0,x);loss+=Math.max(0,-x)}gain/=n;loss/=n;for(let i=n+1;i<a.length;i++){let x=a[i].c-a[i-1].c;gain=(gain*(n-1)+Math.max(x,0))/n;loss=(loss*(n-1)+Math.max(-x,0))/n}return loss===0?(gain===0?50:100):100-100/(1+gain/loss)}
-async function bootstrap(){try{await Promise.all(tfs.map(async tf=>{let res=await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=150`,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let rows=await res.json();data[tf]=rows.map(r=>({t:+r[0],c:+r[4],v:+r[5]}))}));render();connect()}catch(e){$('status').textContent='Kunne ikke hente Binance-data';$('status').className='pill bad';$('log').textContent='Oppstart feilet: '+e.message+'\nSjekk internett, Binance-tilgang og eventuelle nettleserrestriksjoner.';setTimeout(bootstrap,10000)}}
-function connect(){if(ws)ws.close();let streams=tfs.map(tf=>`${symbol.toLowerCase()}@kline_${tf}`).join('/');ws=new WebSocket('wss://stream.binance.com:9443/stream?streams='+streams);ws.onopen=()=>{$('status').textContent='● Direkte tilkoblet';$('status').className='pill ok';retry=0};ws.onmessage=e=>{try{let k=JSON.parse(e.data).data.k,tf=k.i;if(!data[tf])return;let arr=data[tf],item={t:+k.t,c:+k.c,v:+k.v};if(arr.at(-1)?.t===item.t)arr[arr.length-1]=item;else{arr.push(item);if(arr.length>150)arr.shift()}lastEvent=Date.now();if(!window.lastRender||Date.now()-window.lastRender>1000){render();window.lastRender=Date.now()}}catch(err){console.warn(err)}};ws.onclose=()=>{if(!lastEvent||Date.now()-lastEvent>2000){$('status').textContent='Kobler til på nytt …';$('status').className='pill'}setTimeout(connect,Math.min(30000,2000*2**Math.min(retry++,4)))};ws.onerror=()=>ws.close()}
-function trend(a){if(!a?.length)return '–';let i=a.length-1,m7=ma(a,7,i),m25=ma(a,25,i),m99=ma(a,99,i);return m7>m25&&m25>m99?'Stigende':m7<m25&&m25<m99?'Fallende':'Blandet'}
-function render(){let a=data['5m'];if(!a)return;let p=a.at(-1).c;$('price').textContent=fmt(p);$('updated').textContent='Sist mottatt: '+new Date().toLocaleTimeString('no-NO');$('rsi').textContent=fmt(rsi(a),1);$('trend').textContent=trend(a);$('distance').textContent=fmt(p-(+$('sale').value))+' USDC';$('indicators').innerHTML=tfs.map(tf=>{let arr=data[tf],i=arr.length-1;return `<tr><td>${tf}</td><td>${fmt(ma(arr,7,i))}</td><td>${fmt(ma(arr,25,i))}</td><td>${fmt(ma(arr,99,i))}</td><td>${fmt(rsi(arr),1)}</td><td>${trend(arr)}</td></tr>`}).join('');draw(data[active]);calculate();let m7=ma(a,7,a.length-1),m25=ma(a,25,a.length-1);$('log').textContent=`5m: ${trend(a).toLowerCase()} MA-struktur. Kurs ${p>m7?'over':'under'} MA7 og ${p>m25?'over':'under'} MA25.\nRSI14: ${fmt(rsi(a),1)}.\nDisse observasjonene beskriver indikatorene, men forutsier ikke neste kursbevegelse.`}
-function calculate(){let cap=+$('capital').value,sale=+$('sale').value,buy=+$('buy').value,f=+$('fee').value/100,part=+$('portion').value/100;if(!(cap>=0&&sale>0&&buy>0&&f>=0&&f<1&&part>=0&&part<=1)){$('calc').textContent='Sjekk inndata.';return}let original=cap/(1-f)/sale,returned=cap*(1-f)/buy,change=(returned/original-1)*100,breakeven=sale*(1-f)**2;let invested=cap*part,btc=invested*(1-f)/buy,baseline=original*part,delta=btc-baseline;$('calc').innerHTML=`<b>Nullpunkt for tilbakekjøp:</b> ${fmt(breakeven)} USDC<br><b>BTC fra planlagt kjøp:</b> ${fmt(btc,8)} BTC<br><b>Endring for denne delen:</b> <span class="${delta>=0?'ok':'bad'}">${delta>=0?'+':''}${fmt(delta,8)} BTC (${fmt(change)} %)</span><br><b>Samlet BTC fra hele tradingdelen ved samme kjøpskurs:</b> ${fmt(returned,8)} BTC`;}
-function draw(a){if(!a?.length)return;let canvas=$('chart'),rect=canvas.getBoundingClientRect(),w=Math.max(300,rect.width),h=rect.height||330,dpr=devicePixelRatio||1;canvas.width=w*dpr;canvas.height=h*dpr;let c=canvas.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,w,h);let start=Math.max(0,a.length-100),slice=a.slice(start),all=[];for(let i=start;i<a.length;i++){all.push(a[i].c);for(let n of [7,25,99]){let v=ma(a,n,i);if(v!==null)all.push(v)}}let lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo)*.1||1;lo-=pad;hi+=pad;let L=15,R=w-66,T=16,B=h-28,x=i=>L+i/Math.max(1,slice.length-1)*(R-L),y=v=>T+(hi-v)/(hi-lo)*(B-T);c.font='12px system-ui';for(let j=0;j<=4;j++){let v=lo+(hi-lo)*j/4,yy=y(v);c.strokeStyle='#2d3c50';c.beginPath();c.moveTo(L,yy);c.lineTo(R,yy);c.stroke();c.fillStyle='#a6b5c8';c.fillText(fmt(v,0),R+7,yy+4)}function line(color,get){c.strokeStyle=color;c.lineWidth=2;c.beginPath();let started=false;slice.forEach((it,j)=>{let v=get(it,start+j);if(v==null)return;if(!started){c.moveTo(x(j),y(v));started=true}else c.lineTo(x(j),y(v))});c.stroke()}line('#60a5fa',it=>it.c);line('#fbbf24',(it,i)=>ma(a,7,i));line('#f472b6',(it,i)=>ma(a,25,i));line('#a78bfa',(it,i)=>ma(a,99,i));}
-$('timeframes').addEventListener('click',e=>{let tf=e.target.dataset.tf;if(!tf)return;active=tf;document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('selected',b.dataset.tf===tf));render()});['capital','sale','fee','buy','portion'].forEach(id=>$(id).addEventListener('input',()=>{calculate();if(data['5m'])$('distance').textContent=fmt(data['5m'].at(-1).c-(+$('sale').value))+' USDC'}));window.addEventListener('resize',()=>data[active]&&draw(data[active]));setInterval(()=>{if(lastEvent&&Date.now()-lastEvent>15000){$('status').textContent='⚠ Data forsinket';$('status').className='pill bad'}},5000);bootstrap();
-</script></body></html>
+(() => {
+  'use strict';
+  const SYMBOL='BTCUSDC';
+  const INTERVALS=['1m','5m','15m','1h','4h'];
+  const LABELS={'1m':'1m','5m':'5m','15m':'15m','1h':'1t','4h':'4t'};
+  const API_BASES=['https://api.binance.com','https://api1.binance.com','https://data-api.binance.vision'];
+  const WS_BASES=['wss://stream.binance.com:9443','wss://stream.binance.com:443'];
+  const state={interval:'5m',klines:{},analyses:{},ticker:null,price:null,ws:null,wsIndex:0,retry:0,lastMessage:0,position:localStorage.getItem('btc-position')||'USDC',drawQueued:false};
+  const $=id=>document.getElementById(id);
+  const fmt=(n,d=2)=>Number.isFinite(n)?new Intl.NumberFormat('nb-NO',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n):'—';
+  const fmtPrice=n=>Number.isFinite(n)?fmt(n,n>=1000?2:4):'—';
+  const num=v=>{const n=Number(String(v??'').trim().replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:NaN};
+  const last=a=>a&&a.length?a[a.length-1]:NaN;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+
+  function smaSeries(values,period){
+    const out=new Array(values.length).fill(null);let sum=0;
+    for(let i=0;i<values.length;i++){sum+=values[i];if(i>=period)sum-=values[i-period];if(i>=period-1)out[i]=sum/period}
+    return out;
+  }
+  function emaSeries(values,period){
+    const out=new Array(values.length).fill(null);if(!values.length)return out;const k=2/(period+1);let e=values[0];out[0]=e;
+    for(let i=1;i<values.length;i++){e=values[i]*k+e*(1-k);out[i]=e}return out;
+  }
+  function rsi(values,period=14){
+    if(values.length<=period)return NaN;let gains=0,losses=0;
+    for(let i=1;i<=period;i++){const d=values[i]-values[i-1];if(d>=0)gains+=d;else losses-=d}
+    let ag=gains/period,al=losses/period;
+    for(let i=period+1;i<values.length;i++){const d=values[i]-values[i-1];ag=(ag*(period-1)+Math.max(d,0))/period;al=(al*(period-1)+Math.max(-d,0))/period}
+    if(al===0)return 100;const rs=ag/al;return 100-(100/(1+rs));
+  }
+  function macd(values){
+    if(values.length<35)return {line:NaN,signal:NaN,hist:NaN};const e12=emaSeries(values,12),e26=emaSeries(values,26);const line=values.map((_,i)=>e12[i]-e26[i]);const sig=emaSeries(line,9);return {line:last(line),signal:last(sig),hist:last(line)-last(sig)};
+  }
+  function atr(candles,period=14){
+    if(candles.length<=period)return NaN;const tr=[];
+    for(let i=1;i<candles.length;i++)tr.push(Math.max(candles[i].high-candles[i].low,Math.abs(candles[i].high-candles[i-1].close),Math.abs(candles[i].low-candles[i-1].close)));
+    return tr.slice(-period).reduce((a,b)=>a+b,0)/period;
+  }
+  function analyze(candles,offset=0){
+    const closed=candles.filter(c=>c.closed!==false);const data=offset?closed.slice(0,-offset):closed;
+    if(data.length<110)return null;const closes=data.map(c=>c.close),volumes=data.map(c=>c.volume),price=last(closes);
+    const s7=smaSeries(closes,7),s25=smaSeries(closes,25),s99=smaSeries(closes,99);const ma7=last(s7),ma25=last(s25),ma99=last(s99);const ma25past=s25[s25.length-6];const slope=(ma25-ma25past)/ma25past*100;
+    const rv=rsi(closes,14),m=macd(closes);const momentum=(price/closes[closes.length-4]-1)*100;const change=(price/closes[closes.length-13]-1)*100;
+    const avgVol=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/20;const volumeRatio=last(volumes)/(avgVol||1);let trend='Sideveis',trendScore=0;
+    if(ma7>ma25&&ma25>ma99&&slope>0){trend='Opp';trendScore=2}else if(ma7<ma25&&ma25<ma99&&slope<0){trend='Ned';trendScore=-2}else if(price>ma25&&slope>0){trend='Svakt opp';trendScore=1}else if(price<ma25&&slope<0){trend='Svakt ned';trendScore=-1}
+    return {price,ma7,ma25,ma99,slope,rsi:rv,macd:m,momentum,change,volumeRatio,atr:atr(data),trend,trendScore,series:{closes,s7,s25,s99},lastCloseTime:last(data).closeTime};
+  }
+  function scoreSignal(a5,a15,a1h,previous=false){
+    if(!a5||!a15||!a1h)return null;let score=0;const factors=[];
+    const add=(points,text)=>{score+=points;factors.push({points,text})};
+    add(a5.trendScore*9,`5m-trenden er ${a5.trend.toLowerCase()} (${a5.ma7>a5.ma25?'MA7 over':'MA7 under'} MA25)`);
+    add(a15.trendScore*10,`15m-trenden er ${a15.trend.toLowerCase()}`);
+    add(a1h.trendScore*11,`1t-trenden er ${a1h.trend.toLowerCase()}`);
+    add(a5.price>=a5.ma25?7:-7,`Kursen er ${a5.price>=a5.ma25?'over':'under'} MA25 på 5m`);
+    add(a5.macd.hist>=0?9:-9,`MACD-momentum er ${a5.macd.hist>=0?'positivt':'negativt'} på 5m`);
+    if(a5.rsi>72)add(-12,`RSI ${fmt(a5.rsi,1)} er overkjøpt`);else if(a5.rsi<28)add(10,`RSI ${fmt(a5.rsi,1)} er oversolgt`);else if(a5.rsi>=52&&a5.rsi<=68)add(7,`RSI ${fmt(a5.rsi,1)} støtter positivt momentum`);else if(a5.rsi>=32&&a5.rsi<48)add(-7,`RSI ${fmt(a5.rsi,1)} støtter negativt momentum`);else add(0,`RSI ${fmt(a5.rsi,1)} er nøytral`);
+    add(a5.momentum>=0?7:-7,`Tre-lys momentum er ${a5.momentum>=0?'+':''}${fmt(a5.momentum,2)} %`);
+    if(a5.volumeRatio>1.35)add(a5.momentum>=0?6:-6,`Volumet er ${fmt(a5.volumeRatio,1)}× snittet og bekrefter bevegelsen`);else add(0,`Volumet gir ingen sterk bekreftelse (${fmt(a5.volumeRatio,1)}× snitt)`);
+    score=clamp(Math.round(score),-100,100);
+    const positiveFrames=[a5,a15,a1h].filter(a=>a.trendScore>0).length,negativeFrames=[a5,a15,a1h].filter(a=>a.trendScore<0).length;
+    let action='AVVENT';
+    if(score>=38&&positiveFrames>=2&&a5.rsi<72)action='KJØP';
+    if(score<=-38&&negativeFrames>=2&&a5.rsi>28)action='SELG';
+    const sorted=factors.slice().sort((a,b)=>Math.abs(b.points)-Math.abs(a.points));
+    return {score,action,factors,top:sorted.slice(0,4),positiveFrames,negativeFrames,previous};
+  }
+  function recommendation(){
+    const a5=state.analyses['5m'],a15=state.analyses['15m'],a1h=state.analyses['1h'];const current=scoreSignal(a5,a15,a1h);if(!current)return null;
+    const prev5=analyze(state.klines['5m']||[],1),prev=scoreSignal(prev5,a15,a1h,true);let confirmed=true;
+    if(current.action==='KJØP'&&(!prev||prev.score<25))confirmed=false;if(current.action==='SELG'&&(!prev||prev.score>-25))confirmed=false;
+    if(!confirmed){current.rawAction=current.action;current.action='AVVENT';current.guard='Det sterke signalet er nytt. Avventer ett lukket 5m-lys for bekreftelse.'}
+    const agreement=Math.max(current.positiveFrames,current.negativeFrames);const abs=Math.abs(current.score);current.confidence=abs>=62&&agreement===3?'Høy':abs>=38&&agreement>=2?'Middels':'Lav';return current;
+  }
+  window.BTCDashboardCore={smaSeries,emaSeries,rsi,macd,atr,analyze,scoreSignal,clamp};
+
+  async function api(path){
+    let lastError;
+    for(const base of API_BASES){try{const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),9000);const res=await fetch(base+path,{cache:'no-store',signal:ctrl.signal});clearTimeout(timer);if(!res.ok)throw new Error(`HTTP ${res.status}`);return await res.json()}catch(e){lastError=e}}
+    throw lastError||new Error('Ingen datakilde svarte');
+  }
+  function parseKline(k,closed){return {openTime:+k[0],open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],closeTime:+k[6],closed:closed??(+k[6]<Date.now()-1000)}}
+  async function loadInterval(interval){const data=await api(`/api/v3/klines?symbol=${SYMBOL}&interval=${interval}&limit=220`);state.klines[interval]=data.map(k=>parseKline(k));state.analyses[interval]=analyze(state.klines[interval]);}
+  async function loadAll(){
+    setConnection('loading','Henter historikk…');
+    const results=await Promise.allSettled(INTERVALS.map(loadInterval));
+    try{state.ticker=await api(`/api/v3/ticker/24hr?symbol=${SYMBOL}`);state.price=+state.ticker.lastPrice}catch(e){}
+    updateAll();
+    if(results.filter(r=>r.status==='fulfilled').length<3){setConnection('error','Datakilde utilgjengelig');$('chartMessage').textContent='Kunne ikke hente nok data. Trykk Oppdater eller prøv igjen senere.';return}
+    setConnection('online','Direkte tilkoblet');connectWebSocket();
+  }
+  function connectWebSocket(){
+    if(state.ws)try{state.ws.onclose=null;state.ws.close()}catch(e){}
+    const streams=['btcusdc@ticker',...INTERVALS.map(i=>`btcusdc@kline_${i}`)].join('/');const base=WS_BASES[state.wsIndex%WS_BASES.length];
+    try{const ws=new WebSocket(`${base}/stream?streams=${streams}`);state.ws=ws;
+      ws.onopen=()=>{state.retry=0;state.lastMessage=Date.now();setConnection('online','Direkte tilkoblet')};
+      ws.onmessage=e=>{state.lastMessage=Date.now();const msg=JSON.parse(e.data),d=msg.data||msg;
+        if(d.e==='24hrTicker'){state.price=+d.c;state.ticker={lastPrice:d.c,priceChangePercent:d.P,highPrice:d.h,lowPrice:d.l,volume:d.v};updateHeader();updateMarket();}
+        if(d.e==='kline'){const i=d.k.i,k={openTime:+d.k.t,open:+d.k.o,high:+d.k.h,low:+d.k.l,close:+d.k.c,volume:+d.k.v,closeTime:+d.k.T,closed:!!d.k.x};const arr=state.klines[i]||[];if(arr.length&&arr[arr.length-1].openTime===k.openTime)arr[arr.length-1]=k;else{arr.push(k);if(arr.length>220)arr.shift()}state.klines[i]=arr;state.analyses[i]=analyze(arr);scheduleRender();}
+      };
+      ws.onerror=()=>ws.close();ws.onclose=()=>{setConnection('loading','Kobler til igjen…');state.wsIndex++;const delay=Math.min(30000,1500*Math.pow(2,state.retry++));setTimeout(connectWebSocket,delay)};
+    }catch(e){state.wsIndex++;setTimeout(connectWebSocket,3000)}
+  }
+  function scheduleRender(){if(state.drawQueued)return;state.drawQueued=true;requestAnimationFrame(()=>{state.drawQueued=false;updateAll()})}
+  function setConnection(kind,text){const el=$('connection');el.className='status '+(kind==='online'?'online':kind==='error'?'error':'');$('connectionText').textContent=text}
+  function updateHeader(){const p=state.price||num(state.ticker?.lastPrice);$('livePrice').textContent=fmtPrice(p);const ch=num(state.ticker?.priceChangePercent);$('dayChange').textContent=Number.isFinite(ch)?`24t ${ch>=0?'+':''}${fmt(ch,2)} %`:'24t —';$('dayChange').className='change '+(ch>0?'positive':ch<0?'negative':'neutral')}
+  function updateMarket(){const t=state.ticker||{};$('dayHigh').textContent=fmtPrice(num(t.highPrice));$('dayLow').textContent=fmtPrice(num(t.lowPrice));$('dayVolume').textContent=Number.isFinite(num(t.volume))?fmt(num(t.volume),0):'—'}
+  function colorClass(score){return score>0?'positive':score<0?'negative':'neutral'}
+  function setTrend(id,a){const el=$(id);el.textContent=a?.trend||'—';el.className='metric-value '+(a?.trendScore>0?'positive':a?.trendScore<0?'negative':'neutral')}
+  function updateRecommendation(){
+    const rec=recommendation(),card=$('signalCard');card.className='card signal-card '+(!rec?'wait':rec.action==='KJØP'?'buy':rec.action==='SELG'?'sell':'wait');
+    if(!rec){$('signalBadge').textContent='AVVENT';$('signalTitle').textContent='Venter på nok markedsdata';return}
+    $('signalBadge').textContent=rec.action;$('scoreText').textContent=`Score ${rec.score>0?'+':''}${rec.score}`;$('meterFill').style.width=`${clamp((rec.score+100)/2,0,100)}%`;$('meterFill').style.background=rec.score>=20?'var(--green)':rec.score<=-20?'var(--red)':'var(--yellow)';
+    const titles={KJØP:'Positiv trend er bekreftet',SELG:'Negativ trend er bekreftet',AVVENT:'Ingen robust fordel akkurat nå'};$('signalTitle').textContent=rec.guard?'Nytt signal – vent på bekreftelse':titles[rec.action];
+    const copies={KJØP:'Tekniske signaler støtter et trinnvis kjøp av tradingandelen. Unngå å bruke hele beløpet i én ordre.',SELG:'Tekniske signaler støtter salg av tradingandelen. Den langsiktige BTC-beholdningen holdes utenfor.',AVVENT:'Tidsrammene eller indikatorene spriker. Vent på et tydeligere oppsett fremfor å jage kursen.'};$('signalCopy').textContent=rec.guard||copies[rec.action];
+    setTrend('trend5m',state.analyses['5m']);setTrend('trend15m',state.analyses['15m']);setTrend('trend1h',state.analyses['1h']);const a5=state.analyses['5m'];
+    $('rsiMetric').textContent=fmt(a5.rsi,1);$('rsiMetric').className='metric-value '+(a5.rsi>70?'negative':a5.rsi<30?'positive':'neutral');$('macdMetric').textContent=a5.macd.hist>=0?'Positiv':'Negativ';$('macdMetric').className='metric-value '+colorClass(a5.macd.hist);$('confidenceMetric').textContent=rec.confidence;$('confidenceMetric').className='metric-value '+(rec.confidence==='Høy'?'positive':rec.confidence==='Middels'?'neutral':'negative');
+    $('reasonList').innerHTML=rec.top.map(f=>`<li><span class="reason-icon ${f.points>0?'up':f.points<0?'down':'flat'}">${f.points>0?'↑':f.points<0?'↓':'•'}</span><span>${f.text}</span></li>`).join('');
+    const pos=state.position;let advice='';if(pos==='USDC'){advice=rec.action==='KJØP'?'Du står i USDC: vurder delkjøp, og behold reserve til en retest.':rec.action==='SELG'?'Du står i USDC: markedet er svakt; ikke jag et tilbakekjøp.':'Du står i USDC: behold fleksibiliteten til signalet blir tydeligere.'}else{advice=rec.action==='SELG'?'Du står i BTC: et eventuelt salg gjelder bare tradingandelen og bør planlegges med gjenkjøpsnivå.':rec.action==='KJØP'?'Du står i BTC: behold; signalet er ikke i seg selv grunn til å øke risikoen.':'Du står i BTC: unngå unødvendig handel mens signalet er uklart.'}$('positionAdvice').textContent=advice;
+    $('signalTime').textContent=new Intl.DateTimeFormat('nb-NO',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());
+  }
+  function updateTable(){const tbody=$('analysisRows');tbody.innerHTML=['5m','15m','1h','4h'].map(i=>{const a=state.analyses[i];if(!a)return `<tr><td>${LABELS[i]}</td><td colspan="4">—</td></tr>`;return `<tr><td><strong>${LABELS[i]}</strong></td><td><span class="trend-pill ${colorClass(a.trendScore)}">${a.trend}</span></td><td class="${a.rsi>70?'negative':a.rsi<30?'positive':''}">${fmt(a.rsi,1)}</td><td class="${colorClass(a.macd.hist)}">${a.macd.hist>=0?'+':''}${fmt(a.macd.hist,2)}</td><td class="${colorClass(a.change)}">${a.change>=0?'+':''}${fmt(a.change,2)} %</td></tr>`}).join('')}
+  function drawChart(){
+    const arr=state.klines[state.interval]||[],canvas=$('chart'),wrap=$('chartWrap'),msg=$('chartMessage');if(arr.length<20){msg.classList.remove('hidden');return}msg.classList.add('hidden');const data=arr.slice(-120),closes=data.map(c=>c.close),s7=smaSeries(closes,7),s25=smaSeries(closes,25),s99=smaSeries(closes,99);const dpr=Math.min(window.devicePixelRatio||1,2),w=wrap.clientWidth,h=wrap.clientHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const pad={l:8,r:w<520?55:70,t:16,b:25},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;let min=Math.min(...data.map(c=>c.low)),max=Math.max(...data.map(c=>c.high));const extra=(max-min)*.08||1;min-=extra;max+=extra;const x=i=>pad.l+(i+.5)*pw/data.length,y=v=>pad.t+(max-v)/(max-min)*ph;
+    ctx.strokeStyle='rgba(105,133,157,.15)';ctx.lineWidth=1;ctx.font='11px -apple-system, sans-serif';ctx.fillStyle='#7890a3';ctx.textAlign='left';for(let j=0;j<5;j++){const yy=pad.t+j*ph/4;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke();const val=max-j*(max-min)/4;ctx.fillText(fmt(val,0),w-pad.r+7,yy+4)}
+    const cw=Math.max(2,Math.min(8,pw/data.length*.62));data.forEach((c,i)=>{const xx=x(i),up=c.close>=c.open,col=up?'#27d89b':'#ff5c72';ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(xx,y(c.high));ctx.lineTo(xx,y(c.low));ctx.stroke();const top=y(Math.max(c.open,c.close)),bot=y(Math.min(c.open,c.close));ctx.fillRect(xx-cw/2,top,cw,Math.max(1,bot-top))});
+    const line=(vals,color,width=1.5)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();let started=false;vals.forEach((v,i)=>{if(v==null)return;const xx=x(i),yy=y(v);if(!started){ctx.moveTo(xx,yy);started=true}else ctx.lineTo(xx,yy)});ctx.stroke()};line(s99,'#b693ff',1.25);line(s25,'#ff68c8',1.35);line(s7,'#f5c451',1.5);
+    const live=last(closes);ctx.strokeStyle='rgba(244,247,251,.4)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.l,y(live));ctx.lineTo(w-pad.r,y(live));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#eef5fa';ctx.font='700 11px -apple-system, sans-serif';ctx.fillText(fmtPrice(live),w-pad.r+7,y(live)+4);
+    const first=new Date(data[0].openTime),end=new Date(last(data).openTime);ctx.fillStyle='#7890a3';ctx.font='10px -apple-system, sans-serif';ctx.textAlign='left';ctx.fillText(first.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'}),pad.l,h-7);ctx.textAlign='right';ctx.fillText(end.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'}),w-pad.r,h-7);
+    $('chartSub').textContent=`${LABELS[state.interval]} · siste ${data.length} lys`;$('rangeText').textContent=`${fmtPrice(min)}–${fmtPrice(max)}`;$('legendPrice').textContent=`Pris ${fmtPrice(live)}`;$('legendMa7').textContent=`MA7 ${fmtPrice(last(s7))}`;$('legendMa25').textContent=`MA25 ${fmtPrice(last(s25))}`;$('legendMa99').textContent=`MA99 ${fmtPrice(last(s99))}`;
+  }
+  function updateAll(){updateHeader();updateMarket();updateRecommendation();updateTable();drawChart();calculate()}
+  function selectInterval(interval){state.interval=interval;document.querySelectorAll('.interval-btn').forEach(b=>b.classList.toggle('active',b.dataset.interval===interval));drawChart()}
+  function selectPosition(position){state.position=position;localStorage.setItem('btc-position',position);$('posUSDC').classList.toggle('active',position==='USDC');$('posBTC').classList.toggle('active',position==='BTC');updateRecommendation()}
+  function calculate(){
+    const capital=num($('capital').value),fee=num($('fee').value)/100,sell=num($('sellPrice').value),buy=num($('buyPrice').value),fraction=num($('fraction').value)/100;const valid=[capital,fee,sell,buy,fraction].every(Number.isFinite)&&capital>0&&sell>0&&buy>0&&fee>=0&&fee<.1&&fraction>0&&fraction<=1;
+    if(!valid){['breakEven','btcChange','satsChange','btcPct'].forEach(id=>$(id).textContent='—');$('calcSummary').textContent='Fyll inn gyldige verdier. Andelen må være mellom 0 og 100 %.';return}
+    const amount=capital*fraction,btcBefore=amount/sell,btcAfter=amount*(1-fee)*(1-fee)/buy,diff=btcAfter-btcBefore,pct=diff/btcBefore*100,be=sell*(1-fee)*(1-fee),sats=Math.round(diff*1e8);
+    $('breakEven').textContent=fmtPrice(be);$('btcChange').textContent=`${diff>=0?'+':''}${fmt(diff,8)} BTC`;$('btcChange').className=diff>=0?'positive':'negative';$('satsChange').textContent=`${sats>=0?'+':''}${new Intl.NumberFormat('nb-NO').format(sats)} sats`;$('satsChange').className=sats>=0?'positive':'negative';$('btcPct').textContent=`${pct>=0?'+':''}${fmt(pct,3)} %`;$('btcPct').className=pct>=0?'positive':'negative';
+    const delta=buy-be;$('calcSummary').textContent=diff>=0?`Kjøpskursen er ${fmt(Math.abs(delta),2)} USDC under nullpunktet. Denne runden øker BTC-beholdningen etter estimerte gebyrer.`:`Kjøpskursen er ${fmt(Math.abs(delta),2)} USDC over nullpunktet. Denne runden reduserer BTC-beholdningen etter estimerte gebyrer.`;$('calcSummary').style.borderColor=diff>=0?'rgba(39,216,155,.3)':'rgba(255,92,114,.3)';$('calcSummary').style.color=diff>=0?'#a9e8d3':'#ffc1ca';
+    ['capital','fee','sellPrice','buyPrice','fraction'].forEach(id=>localStorage.setItem('btc-'+id,$(id).value));
+  }
+  function restore(){['capital','fee','sellPrice','buyPrice','fraction'].forEach(id=>{const v=localStorage.getItem('btc-'+id);if(v!==null)$(id).value=v});selectPosition(state.position)}
+  document.querySelectorAll('.interval-btn').forEach(b=>b.addEventListener('click',()=>selectInterval(b.dataset.interval)));document.querySelectorAll('[data-position]').forEach(b=>b.addEventListener('click',()=>selectPosition(b.dataset.position)));['capital','fee','sellPrice','buyPrice','fraction'].forEach(id=>$(id).addEventListener('input',calculate));
+  $('useLiveBtn').addEventListener('click',()=>{if(Number.isFinite(state.price)){$('buyPrice').value=String(state.price.toFixed(2)).replace('.',',');calculate()}});$('refreshBtn').addEventListener('click',loadAll);window.addEventListener('resize',()=>requestAnimationFrame(drawChart));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!state.ws||state.ws.readyState>1))loadAll()});
+  setInterval(()=>{if(state.ws&&state.ws.readyState===1&&Date.now()-state.lastMessage>45000){setConnection('error','Ingen nye data');state.ws.close()}},15000);
+  restore();calculate();loadAll();
+})();
+</script>
+</body>
+</html>
