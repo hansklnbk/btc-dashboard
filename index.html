@@ -190,6 +190,9 @@
   const SYMBOL='BTCUSDC';
   const INTERVALS=['1m','5m','15m','1h','4h'];
   const LABELS={'1m':'1m','5m':'5m','15m':'15m','1h':'1t','4h':'4t'};
+  const VISIBLE_CANDLES=120;
+  const MAX_MA_PERIOD=99;
+  const HISTORY_LIMIT=VISIBLE_CANDLES+MAX_MA_PERIOD+1;
   const API_BASES=['https://api.binance.com','https://api1.binance.com','https://data-api.binance.vision'];
   const WS_BASES=['wss://stream.binance.com:9443','wss://stream.binance.com:443'];
   const state={interval:'5m',klines:{},analyses:{},ticker:null,price:null,ws:null,wsIndex:0,retry:0,lastMessage:0,position:localStorage.getItem('btc-position')||'USDC',drawQueued:false};
@@ -204,6 +207,10 @@
     const out=new Array(values.length).fill(null);let sum=0;
     for(let i=0;i<values.length;i++){sum+=values[i];if(i>=period)sum-=values[i-period];if(i>=period-1)out[i]=sum/period}
     return out;
+  }
+  function buildChartSeries(candles,visibleCount=VISIBLE_CANDLES){
+    const start=Math.max(0,candles.length-visibleCount),allCloses=candles.map(c=>c.close);
+    return {data:candles.slice(start),closes:allCloses.slice(start),s7:smaSeries(allCloses,7).slice(start),s25:smaSeries(allCloses,25).slice(start),s99:smaSeries(allCloses,99).slice(start)};
   }
   function emaSeries(values,period){
     const out=new Array(values.length).fill(null);if(!values.length)return out;const k=2/(period+1);let e=values[0];out[0]=e;
@@ -259,7 +266,7 @@
     if(!confirmed){current.rawAction=current.action;current.action='AVVENT';current.guard='Det sterke signalet er nytt. Avventer ett lukket 5m-lys for bekreftelse.'}
     const agreement=Math.max(current.positiveFrames,current.negativeFrames);const abs=Math.abs(current.score);current.confidence=abs>=62&&agreement===3?'Høy':abs>=38&&agreement>=2?'Middels':'Lav';return current;
   }
-  window.BTCDashboardCore={smaSeries,emaSeries,rsi,macd,atr,analyze,scoreSignal,clamp};
+  window.BTCDashboardCore={smaSeries,buildChartSeries,emaSeries,rsi,macd,atr,analyze,scoreSignal,clamp};
 
   async function api(path){
     let lastError;
@@ -267,7 +274,7 @@
     throw lastError||new Error('Ingen datakilde svarte');
   }
   function parseKline(k,closed){return {openTime:+k[0],open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],closeTime:+k[6],closed:closed??(+k[6]<Date.now()-1000)}}
-  async function loadInterval(interval){const data=await api(`/api/v3/klines?symbol=${SYMBOL}&interval=${interval}&limit=220`);state.klines[interval]=data.map(k=>parseKline(k));state.analyses[interval]=analyze(state.klines[interval]);}
+  async function loadInterval(interval){const data=await api(`/api/v3/klines?symbol=${SYMBOL}&interval=${interval}&limit=${HISTORY_LIMIT}`);state.klines[interval]=data.map(k=>parseKline(k));state.analyses[interval]=analyze(state.klines[interval]);}
   async function loadAll(){
     setConnection('loading','Henter historikk…');
     const results=await Promise.allSettled(INTERVALS.map(loadInterval));
@@ -283,7 +290,7 @@
       ws.onopen=()=>{state.retry=0;state.lastMessage=Date.now();setConnection('online','Direkte tilkoblet')};
       ws.onmessage=e=>{state.lastMessage=Date.now();const msg=JSON.parse(e.data),d=msg.data||msg;
         if(d.e==='24hrTicker'){state.price=+d.c;state.ticker={lastPrice:d.c,priceChangePercent:d.P,highPrice:d.h,lowPrice:d.l,volume:d.v};updateHeader();updateMarket();}
-        if(d.e==='kline'){const i=d.k.i,k={openTime:+d.k.t,open:+d.k.o,high:+d.k.h,low:+d.k.l,close:+d.k.c,volume:+d.k.v,closeTime:+d.k.T,closed:!!d.k.x};const arr=state.klines[i]||[];if(arr.length&&arr[arr.length-1].openTime===k.openTime)arr[arr.length-1]=k;else{arr.push(k);if(arr.length>220)arr.shift()}state.klines[i]=arr;state.analyses[i]=analyze(arr);scheduleRender();}
+        if(d.e==='kline'){const i=d.k.i,k={openTime:+d.k.t,open:+d.k.o,high:+d.k.h,low:+d.k.l,close:+d.k.c,volume:+d.k.v,closeTime:+d.k.T,closed:!!d.k.x};const arr=state.klines[i]||[];if(arr.length&&arr[arr.length-1].openTime===k.openTime)arr[arr.length-1]=k;else{arr.push(k);if(arr.length>HISTORY_LIMIT)arr.splice(0,arr.length-HISTORY_LIMIT)}state.klines[i]=arr;state.analyses[i]=analyze(arr);scheduleRender();}
       };
       ws.onerror=()=>ws.close();ws.onclose=()=>{setConnection('loading','Kobler til igjen…');state.wsIndex++;const delay=Math.min(30000,1500*Math.pow(2,state.retry++));setTimeout(connectWebSocket,delay)};
     }catch(e){state.wsIndex++;setTimeout(connectWebSocket,3000)}
@@ -308,7 +315,7 @@
   }
   function updateTable(){const tbody=$('analysisRows');tbody.innerHTML=['5m','15m','1h','4h'].map(i=>{const a=state.analyses[i];if(!a)return `<tr><td>${LABELS[i]}</td><td colspan="4">—</td></tr>`;return `<tr><td><strong>${LABELS[i]}</strong></td><td><span class="trend-pill ${colorClass(a.trendScore)}">${a.trend}</span></td><td class="${a.rsi>70?'negative':a.rsi<30?'positive':''}">${fmt(a.rsi,1)}</td><td class="${colorClass(a.macd.hist)}">${a.macd.hist>=0?'+':''}${fmt(a.macd.hist,2)}</td><td class="${colorClass(a.change)}">${a.change>=0?'+':''}${fmt(a.change,2)} %</td></tr>`}).join('')}
   function drawChart(){
-    const arr=state.klines[state.interval]||[],canvas=$('chart'),wrap=$('chartWrap'),msg=$('chartMessage');if(arr.length<20){msg.classList.remove('hidden');return}msg.classList.add('hidden');const data=arr.slice(-120),closes=data.map(c=>c.close),s7=smaSeries(closes,7),s25=smaSeries(closes,25),s99=smaSeries(closes,99);const dpr=Math.min(window.devicePixelRatio||1,2),w=wrap.clientWidth,h=wrap.clientHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const arr=state.klines[state.interval]||[],canvas=$('chart'),wrap=$('chartWrap'),msg=$('chartMessage');if(arr.length<20){msg.classList.remove('hidden');return}msg.classList.add('hidden');const {data,closes,s7,s25,s99}=buildChartSeries(arr);const dpr=Math.min(window.devicePixelRatio||1,2),w=wrap.clientWidth,h=wrap.clientHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const pad={l:8,r:w<520?55:70,t:16,b:25},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;let min=Math.min(...data.map(c=>c.low)),max=Math.max(...data.map(c=>c.high));const extra=(max-min)*.08||1;min-=extra;max+=extra;const x=i=>pad.l+(i+.5)*pw/data.length,y=v=>pad.t+(max-v)/(max-min)*ph;
     ctx.strokeStyle='rgba(105,133,157,.15)';ctx.lineWidth=1;ctx.font='11px -apple-system, sans-serif';ctx.fillStyle='#7890a3';ctx.textAlign='left';for(let j=0;j<5;j++){const yy=pad.t+j*ph/4;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke();const val=max-j*(max-min)/4;ctx.fillText(fmt(val,0),w-pad.r+7,yy+4)}
     const cw=Math.max(2,Math.min(8,pw/data.length*.62));data.forEach((c,i)=>{const xx=x(i),up=c.close>=c.open,col=up?'#27d89b':'#ff5c72';ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(xx,y(c.high));ctx.lineTo(xx,y(c.low));ctx.stroke();const top=y(Math.max(c.open,c.close)),bot=y(Math.min(c.open,c.close));ctx.fillRect(xx-cw/2,top,cw,Math.max(1,bot-top))});
